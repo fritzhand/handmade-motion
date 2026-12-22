@@ -1,0 +1,34 @@
+{
+  "name": "handmade-motion",
+  "private": true,
+  "type": "module",
+  "description": "Draw, animate, style, clean, post: hand-made-looking animation from code.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "doctor": "python3 bin/motion doctor",
+    "studio": "remotion studio remotion/index.ts",
+    "render": "remotion render remotion/index.ts PaperLoop out/paper-loop.mp4",
+    "post": "python3 bin/motion post out/paper-loop.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/lottie": "4.0.551",
+    "hyperframes": "0.9.106",
+    "lottie-web": "5.13.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551",
+    "three": "0.187.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "esbuild@0.28.2": true
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "typescript": "5.9.3"
+  }
+}

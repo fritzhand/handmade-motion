@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""motion: the command-line half of handmade-motion. Agents (and you) drive the rest through skills.
+
+  motion doctor                       what is installed
+  motion clean <image|dir> [...]      cut out the background (rembg), optionally upscale (Real-ESRGAN)
+  motion cutout <image|dir> [...]     cut drawn figures out of a plain background, keeping ink lines crisp
+  motion narrate <script.json> [...]  record draft narration, check it, and write its word times
+  motion post <video> [...]           export 9:16, 1:1 and 16:9 MP4s plus a looping GIF
+  motion comfy                        run ComfyUI at http://127.0.0.1:8188
+  motion design start|stop|status     run Open Design (web UI + daemon)
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+VENV = ROOT / ".venv" / "bin"
+ESRGAN = ROOT / "tools" / "realesrgan" / "realesrgan-ncnn-vulkan"
+COMFY = ROOT / "vendor" / "ComfyUI"
+OD = ROOT / "vendor" / "open-design"
+OUT = ROOT / "out"
+IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
+SCRIPTS = {"cutout": "cut drawn figures out of a plain background", "narrate": "draft narration and its word times"}
+FORMATS = {"9x16": (1080, 1920), "1x1": (1080, 1080), "16x9": (1920, 1080)}
+
+
+def run(cmd, **kw):
+    print("  $", " ".join(str(c) for c in cmd))
+    subprocess.run([str(c) for c in cmd], check=True, **kw)
+
+
+def doctor(_):
+    skills = sorted(p.name for p in (ROOT / ".claude" / "skills").glob("*") if p.is_dir())
+    rows = [
+        ("node >= 22.12", shutil.which("node") is not None),
+        ("ffmpeg", shutil.which("ffmpeg") is not None),
+        ("remotion, lottie, three, hyperframes", (ROOT / "node_modules" / "remotion").exists()),
+        ("rembg", (VENV / "rembg").exists()),
+        ("Real-ESRGAN", ESRGAN.exists()),
+        ("kokoro, faster-whisper (narrate)", all(list(ROOT.glob(f".venv/lib/python*/site-packages/{p}")) for p in ("kokoro", "faster_whisper"))),
+        ("mflux (painting)", (VENV / "mflux-generate-flux2").exists()),
+        ("ComfyUI", (COMFY / ".venv").exists()),
+        ("Open Design", (OD / "node_modules").exists()),
+        ("mg-styles-15 reference", (ROOT / "vendor" / "mg-styles-15" / "prompts").exists()),
+        ("Blender MCP (.mcp.json)", (ROOT / ".mcp.json").exists()),
+        ("blender", shutil.which("blender") is not None),
+    ]
+    for name, ok in rows:
+        print(f"  {'ok ' if ok else '-- '} {name}")
+    print(f"  {'ok ' if skills else '-- '} skills: {', '.join(skills) or 'none (run scripts/setup.sh)'}")
+    return 0
+
+
+def clean(a):
+    src = Path(a.input)
+    files = sorted(p for p in src.iterdir() if p.suffix.lower() in IMAGES) if src.is_dir() else [src]
+    out = Path(a.out) if a.out else OUT / "clean"
+    out.mkdir(parents=True, exist_ok=True)
+    for f in files:
+        dst = out / f"{f.stem}.png"
+        if not a.keep_background:
+            run([VENV / "rembg", "i", "-m", a.matte, f, dst])
+        else:
+            shutil.copy(f, dst)
+        if a.upscale > 1:
+            model = "realesrgan-x4plus-anime" if a.model == "drawn" else "realesrgan-x4plus"
+            up = out / f"{f.stem}@{a.upscale}x.png"
+            run([ESRGAN, "-i", dst, "-o", up, "-n", model, "-s", "4", "-m", ESRGAN.parent / "models"])
+            if a.upscale != 4:  # the x4plus models only do 4x; resample to the asked size
+                run(["ffmpeg", "-y", "-loglevel", "error", "-i", up, "-vf",
+                     f"scale=iw*{a.upscale}/4:ih*{a.upscale}/4:flags=lanczos", up.with_suffix(".tmp.png")])
+                up.with_suffix(".tmp.png").replace(up)
+        print(f"  -> {dst}")
+    return 0
+
+
+def post(a):
+    src = Path(a.video)
+    out = Path(a.out) if a.out else OUT / "post"
+    out.mkdir(parents=True, exist_ok=True)
+    for name in a.formats.split(","):
+        w, h = FORMATS[name]
+        fit = (f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,"
+               f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color={a.pad}")
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf", fit, "-c:v", "libx264",
+             "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", "-c:a", "aac",
+             out / f"{src.stem}-{name}.mp4"])
+    gif = out / f"{src.stem}.gif"
+    pal = f"fps={a.gif_fps},scale={a.gif_width}:-1:flags=lanczos"
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf",
+         f"{pal},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
+         "-loop", "0", gif])
+    print(f"  -> {out}")
+    return 0
+
+
+def comfy(a):
+    os.chdir(COMFY)
+    os.execv(str(COMFY / ".venv" / "bin" / "python"),
+             ["python", "main.py", "--listen", "127.0.0.1", "--port", str(a.port)])
+
+
+def design(a):
+    env = {**os.environ, "PATH": f"{ROOT / 'tools' / 'bin'}:{os.environ['PATH']}"}
+    sub = {"start": ["start", "web"], "stop": ["stop"], "status": ["status"]}[a.action]
+    return subprocess.run(["pnpm", "tools-dev", *sub], cwd=OD, env=env).returncode
+
+
+def script(name, args):
+    """Hand over to scripts/<name>.py in the project's Python, which has the heavy packages."""
+    py = VENV / "python"
+    if not py.exists():
+        print("missing .venv: run scripts/setup.sh", file=sys.stderr)
+        return 1
+    return subprocess.run([str(py), str(ROOT / "scripts" / f"{name}.py"), *args]).returncode
+
+
+def main():
+    if sys.argv[1:2] and sys.argv[1] in SCRIPTS:
+        return script(sys.argv[1], sys.argv[2:])
+    ap = argparse.ArgumentParser(prog="motion", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = ap.add_subparsers(dest="cmd", required=True)
+    s.add_parser("doctor").set_defaults(fn=doctor)
+    c = s.add_parser("clean", help="cut out backgrounds, optionally upscale")
+    c.add_argument("input")
+    c.add_argument("--out")
+    c.add_argument("--matte", default="isnet-general-use",
+                   help="rembg model: isnet-general-use (default), u2net, isnet-anime (drawn art), birefnet-general")
+    c.add_argument("--upscale", type=int, default=1, help="2, 3 or 4")
+    c.add_argument("--model", choices=["photo", "drawn"], default="photo",
+                   help="Real-ESRGAN model: photo, or drawn (anime model, for flat drawn art)")
+    c.add_argument("--keep-background", action="store_true", help="upscale only")
+    c.set_defaults(fn=clean)
+    for name, text in SCRIPTS.items():
+        s.add_parser(name, help=text)  # handled above, listed here for --help
+    p = s.add_parser("post", help="platform exports and a GIF")
+    p.add_argument("video")
+    p.add_argument("--out")
+    p.add_argument("--formats", default="9x16,1x1,16x9")
+    p.add_argument("--pad", default="0xF3EDE2", help="letterbox colour (default: paper)")
+    p.add_argument("--gif-fps", type=int, default=15)
+    p.add_argument("--gif-width", type=int, default=640)
+    p.set_defaults(fn=post)
+    k = s.add_parser("comfy")
+    k.add_argument("--port", type=int, default=8188)
+    k.set_defaults(fn=comfy)
+    d = s.add_parser("design")
+    d.add_argument("action", choices=["start", "stop", "status"])
+    d.set_defaults(fn=design)
+    a = ap.parse_args()
+    try:
+        return a.fn(a)
+    except subprocess.CalledProcessError as e:
+        print(f"failed: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

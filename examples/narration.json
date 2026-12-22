@@ -1,0 +1,8 @@
+{
+  "say": {"Siobhan": "Shivawn"},
+  "lines": [
+    {"id": "open", "text": "Every morning, Siobhan walks the same road to the lighthouse."},
+    {"id": "turn", "text": "Today, someone has left a paper boat on the step."},
+    {"id": "close", "text": "She picks it up, and the wind changes."}
+  ]
+}

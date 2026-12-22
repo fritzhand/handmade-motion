@@ -1,0 +1,132 @@
+# The crew: 18 tools for animation that looks made by hand, in workflow order.
+#
+# kind = "skill"   an agent skill Claude loads (installed into .claude/skills from skills-lock.json)
+# kind = "npm"     a library in package.json
+# kind = "app"     a program you run (vendor/ or a website)
+# kind = "tool"    a command-line tool behind `bin/motion`
+# kind = "ref"     reference material, read not run
+#
+# Everything here runs on Apple Silicon; nothing needs an NVIDIA GPU.
+
+[draw.excalidraw]
+job = "Hand-drawn plans for every scene"
+repo = "excalidraw/excalidraw"
+ref = "a0d99e7191a5"
+kind = "app"
+how = "excalidraw.com, or have Claude write .excalidraw files (they are JSON) and open them there"
+
+[draw.mg-styles-15]
+job = "15 motion styles, each with its prompt, code and rubric, to pick a look from"
+repo = "Vincentwei1021/mg-styles-15"
+ref = "51703de5019b"
+kind = "ref"
+how = "vendor/mg-styles-15 (prompts/, rubric.md; videos left out of the checkout)"
+
+[animate.anidoodle]
+job = "Illustrations and loops that draw themselves, with scores"
+repo = "alexgreensh/anidoodle"
+ref = "4ae27d2c281f"
+kind = "skill"
+
+[animate.papercraft]
+job = "Pop-up paper scenes, games and pages that fold open"
+repo = "xikhar/papercraft"
+ref = "30e9aaff8aa2"
+kind = "skill"
+
+[animate.lottie]
+job = "Tiny vector animations that play anywhere"
+repo = "airbnb/lottie-web"
+ref = "bede03d25d23"
+kind = "npm"
+how = "lottie-web 5.13.0, and @remotion/lottie to put Lottie inside a Remotion film"
+
+[animate.three]
+job = "3D that opens in one click in a browser"
+repo = "mrdoob/three.js"
+ref = "064d0510baa2"
+kind = "npm"
+how = "three 0.187.0"
+
+[animate.blender-mcp]
+job = "Claude builds whole 3D scenes in a live Blender"
+repo = "ahujasid/blender-mcp"
+ref = "3b8cb5d04740"
+kind = "app"
+how = "Blender add-on plus `uvx mcp-for-blender`, registered in .mcp.json (telemetry off)"
+
+[animate.hyperframes]
+job = "HTML, CSS and animation rendered to deterministic MP4; remake any video"
+repo = "heygen-com/hyperframes"
+ref = "05b34df828e4"
+kind = "npm"
+how = "hyperframes 0.9.106 CLI plus its skills"
+
+[animate.remotion]
+job = "React components rendered to finished video"
+repo = "remotion-dev/remotion"
+ref = "987c54d6fab4"
+kind = "npm"
+how = "remotion 4.0.551 plus its skills. Free for individuals and small companies; larger companies need a licence"
+
+[style.comfyui]
+job = "Images and clips by wiring model blocks together"
+repo = "Comfy-Org/ComfyUI"
+ref = "026ed501e0ac"
+kind = "app"
+how = "vendor/ComfyUI, PyTorch on Apple's GPU (MPS); `bin/motion comfy`. Bring your own checkpoints"
+
+[style.open-design]
+job = "A local design studio and agent workspace you fully own"
+repo = "nexu-io/open-design"
+ref = "556ccc524a80"
+kind = "app"
+how = "vendor/open-design; `bin/motion design start`"
+
+[clean.rembg]
+job = "Remove the background from any image"
+repo = "danielgatis/rembg"
+ref = "61fca30e68a3"
+kind = "tool"
+how = "rembg 2.0.88 in .venv; `bin/motion clean`"
+
+[clean.real-esrgan]
+job = "Sharpen and upscale stills and frames"
+repo = "xinntao/Real-ESRGAN"
+ref = "a4abfb2979a7"
+kind = "tool"
+how = "realesrgan-ncnn-vulkan; `bin/motion clean --upscale`"
+
+[taste.unslop]
+job = "Redesign AI-looking screens so they feel made by a person"
+repo = "heydamir/unslop"
+ref = "620163eedb35"
+kind = "skill"
+how = "Claude Code plugin, installed for every project: claude plugin install unslop --marketplace heydamir/unslop"
+
+[taste.hallmark]
+job = "Checks that keep work from looking generated"
+repo = "Nutlope/hallmark"
+ref = "04977e15f3df"
+kind = "skill"
+
+[draw.mflux]
+job = "Paint characters, props and places with FLUX on Apple's MLX"
+repo = "filipstrand/mflux"
+ref = "0.24.0"
+kind = "tool"
+how = "mflux 0.24.0 in .venv; see docs/character-films.md. Each model has its own licence"
+
+[voice.kokoro]
+job = "Draft narration"
+repo = "hexgrad/kokoro"
+ref = "0.9.4"
+kind = "tool"
+how = "kokoro 0.9.4 in .venv; `bin/motion narrate`"
+
+[voice.faster-whisper]
+job = "Hear narration back: catches dropped words and times every word"
+repo = "SYSTRAN/faster-whisper"
+ref = "1.2.1"
+kind = "tool"
+how = "faster-whisper 1.2.1 in .venv; `bin/motion narrate`"

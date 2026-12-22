@@ -1,0 +1,12 @@
+node_modules/
+.venv/
+vendor/
+tools/
+out/
+.claude/skills/
+.agents/
+__pycache__/
+.DS_Store
+.env
+films/*/_work/
+films/*/_tests/
